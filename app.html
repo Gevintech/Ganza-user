@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Ganza Bet - Tips</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="appbar">
+    <div style="display:flex;align-items:center;">
+      <div class="menu-btn">☰</div>
+      <div class="title">Ganza Bet</div>
+    </div>
+    <div class="header-actions">
+      <div style="font-weight:700;color:#fff;margin-right:4px;">FREE</div>
+      <div class="coins" id="coinsDisplay">
+        <span class="coin-icon"></span>
+        <span id="coinsValue">—</span>
+      </div>
+      <button id="authBtn" class="signout-btn">Sign out</button>
+    </div>
+  </header>
+
+  <main class="container" id="predictionsContainer">
+    <!-- Predictions will be rendered here; static placeholders until loaded -->
+  </main>
+
+  <div class="bottom-nav">
+    <div class="bottom-inner">
+      <div class="nav-item"><span class="icon">🎁</span><div>FREE</div></div>
+      <div class="nav-item"><span class="icon">⭐</span><div>STARTER</div></div>
+      <div class="nav-item"><span class="icon">↺</span><div>HT/FT</div></div>
+      <div class="nav-item"><span class="icon">⚪</span><div>CS</div></div>
+    </div>
+  </div>
+
+  <script type="module">
+    import { auth, onAuthReady, getUserCoins, onPredictionsChange, signOutUser } from './firebase-user.js';
+
+    const coinsValue = document.getElementById('coinsValue');
+    const authBtn = document.getElementById('authBtn');
+    const container = document.getElementById('predictionsContainer');
+
+    function renderPredictions(preds) {
+      container.innerHTML = '';
+      if (!preds || preds.length === 0) {
+        container.innerHTML = '<div style="color:#fff;text-align:center;padding:30px;">No predictions yet.</div>';
+        return;
+      }
+      // Group by date to match screenshot ordering
+      const groups = {};
+      preds.forEach(p => {
+        const d = p.date || 'Unknown';
+        if (!groups[d]) groups[d] = [];
+        groups[d].push(p);
+      });
+
+      // For each date group, create the card
+      Object.keys(groups).sort((a,b)=> b.localeCompare(a)).forEach(date => {
+        const block = document.createElement('div');
+        // use "purple-variant" for 08-10-2025 to mimic screenshot (if exists)
+        const dateCard = document.createElement('div');
+        dateCard.className = 'date-card' + (date === '08-10-2025' ? ' purple-variant' : '');
+        const dateElm = document.createElement('div');
+        dateElm.className = 'date';
+        dateElm.textContent = date;
+        dateCard.appendChild(dateElm);
+
+        groups[date].forEach(p => {
+          const pickWrap = document.createElement('div');
+          pickWrap.className = 'pick pick-outline';
+          // outline class depends on p.outline (green/orange/red)
+          if (p.outline === 'green') pickWrap.classList.add('outline-green');
+          else if (p.outline === 'orange') pickWrap.classList.add('outline-orange');
+          else if (p.outline === 'red') pickWrap.classList.add('outline-red');
+          else pickWrap.classList.add('outline-orange');
+
+          const left = document.createElement('div'); left.className = 'left';
+          const league = document.createElement('div'); league.className = 'league'; league.textContent = p.league || '';
+          const match = document.createElement('div'); match.className = 'match'; match.textContent = p.match || '';
+          const tip = document.createElement('div'); tip.className = 'tip'; tip.textContent = p.tip || '';
+          left.appendChild(league); left.appendChild(match); left.appendChild(tip);
+
+          const meta = document.createElement('div'); meta.className = 'meta';
+          const odds = document.createElement('div'); odds.className = 'odds'; odds.textContent = p.odds || '';
+          const time = document.createElement('div'); time.className = 'time'; time.textContent = '⏱ ' + (p.time || '');
+          const status = document.createElement('div'); status.className = 'status';
+          if (p.status === 'won') { status.className += ' won'; status.textContent = 'WON ✔'; }
+          else { status.className += ' pending'; status.textContent = '⏳ PENDING'; }
+
+          meta.appendChild(odds); meta.appendChild(time); meta.appendChild(status);
+
+          pickWrap.appendChild(left); pickWrap.appendChild(meta);
+          dateCard.appendChild(pickWrap);
+        });
+
+        const total = document.createElement('div');
+        total.className = 'total-odds';
+        // compute product of odds for the date group (simple)
+        const totalOdds = groups[date].reduce((acc,item)=> acc * (parseFloat(item.odds) || 1), 1);
+        total.textContent = 'Total Odds: ' + (Math.round(totalOdds*100)/100).toFixed(2);
+        dateCard.appendChild(total);
+
+        container.appendChild(dateCard);
+      });
+    }
+
+    // On auth, load coins and subscribe to predictions
+    onAuthReady(async (user) => {
+      if (!user) {
+        window.location.href = 'index.html';
+        return;
+      }
+      const coins = await getUserCoins(user.uid);
+      coinsValue.textContent = (coins != null) ? Number(coins).toLocaleString() : '999,999';
+
+      // subscribe to predictions
+      const unsub = onPredictionsChange(preds => {
+        // predictions are expected to have fields:
+        // { date: "10-11-2025", league, match, tip, odds, time, status, outline }
+        renderPredictions(preds);
+      });
+
+      // store unsub if needed (not used here)
+      authBtn.addEventListener('click', async () => {
+        await signOutUser();
+        window.location.href = 'index.html';
+      });
+    });
+  </script>
+</body>
+</html>

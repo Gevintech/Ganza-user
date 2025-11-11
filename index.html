@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>GANZA - Login</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body class="login-body">
+  <div class="statusbar-sim"></div>
+
+  <main class="login-main">
+    <div class="logo-wrap">
+      <div class="dashed-oval">
+        <div class="g-text">
+          <span class="g-letter g1">G</span>
+          <span class="g-letter g2">A</span>
+          <span class="g-letter g3">N</span>
+          <span class="g-letter g4">Z</span>
+          <span class="g-letter g5">A</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="auth-card">
+      <label class="label">Email address</label>
+      <input id="email" class="input-field" type="email" placeholder=" " />
+      <label class="label">Password</label>
+      <input id="password" class="input-field" type="password" placeholder=" " />
+      <div class="actions-row">
+        <a id="toggleToSignup" class="create-link">Create Account</a>
+      </div>
+
+      <button id="loginBtn" class="primary-btn">Login</button>
+    </div>
+
+    <div class="motiv-banner">⚡ Turn passion into action. Play smart. Earn more. Rise daily. 🚀</div>
+  </main>
+
+  <script type="module">
+    import { auth, onAuthReady, createUser, signInUser } from './firebase-user.js';
+
+    const emailEl = document.getElementById('email');
+    const passEl = document.getElementById('password');
+    const loginBtn = document.getElementById('loginBtn');
+    const toggleToSignup = document.getElementById('toggleToSignup');
+
+    let signupMode = false;
+
+    toggleToSignup.addEventListener('click', (e) => {
+      e.preventDefault();
+      signupMode = !signupMode;
+      if (signupMode) {
+        toggleToSignup.textContent = 'Already have an account? Login';
+        loginBtn.textContent = 'Create Account';
+      } else {
+        toggleToSignup.textContent = 'Create Account';
+        loginBtn.textContent = 'Login';
+      }
+    });
+
+    loginBtn.addEventListener('click', async () => {
+      const email = emailEl.value.trim();
+      const password = passEl.value.trim();
+      if (!email || !password) {
+        alert('Please enter email and password');
+        return;
+      }
+      loginBtn.disabled = true;
+      try {
+        if (signupMode) {
+          await createUser(email, password);
+        } else {
+          await signInUser(email, password);
+        }
+      } catch (err) {
+        alert(err.message || 'Auth error');
+      } finally {
+        loginBtn.disabled = false;
+      }
+    });
+
+    // if already logged in, redirect to app
+    onAuthReady(user => {
+      if (user) window.location.href = 'app.html';
+    });
+  </script>
+</body>
+</html>
